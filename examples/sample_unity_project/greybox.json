@@ -1,0 +1,10 @@
+{
+  "scene": "GB_VuongQuoc",
+  "ground": {"size": [200, 200]},
+  "blocks": [
+    {"id": "QuanAn", "pos": [-20, 0, 10], "size": [12, 6, 10]},
+    {"id": "HoiMaoHiemGia", "pos": [20, 0, 10], "size": [14, 8, 12]}
+  ],
+  "spawns": [{"id": "P1", "pos": [0, 0, -30]}],
+  "barriers": [{"id": "Barrier_Chapter2", "pos": [0, 0, 60], "width": 10}]
+}

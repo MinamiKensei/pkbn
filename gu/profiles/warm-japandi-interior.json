@@ -1,0 +1,19 @@
+{
+  "name": "warm-japandi-interior",
+  "author": "PKBN",
+  "description": "Organic minimalist living space — soft plaster, warm oak, terracotta accents, layered 2700K practical lamps, daylight sheer curtains.",
+  "palette": {
+    "dominant_60": "#DFD6C9",
+    "secondary_30": "#9E734E",
+    "fabric": "#C9BFB2",
+    "accent_10": "#B86E48",
+    "lamp": "#FFD89B"
+  },
+  "rules": {
+    "max_saturation_non_emissive": 0.55,
+    "forbid_pure_bw": true,
+    "require_warm_cool_lighting": true,
+    "require_edge_softness": true
+  },
+  "bob_snippet": "mat(color=\"#DFD6C9\", roughness=0.84, rough_var=0.12)  # warm plaster\nmat(color=\"#9E734E\", roughness=0.60, shader=\"wood\", plank=0.14)\nmat(color=\"#FFD89B\", emissive=(1.0, 0.78, 0.45), emission=2.8)  # 2700K lamp"
+}

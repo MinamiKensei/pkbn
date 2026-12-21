@@ -1,0 +1,56 @@
+{
+  "name": "minamikensei",
+  "author": "MinamiKensei",
+  "description": "Personal master taste synthesized from 11 refs + 7 art-direction links: subtraction lighting, warm-cool storytelling, grounded modern/fantasy architecture, organic non-cone foliage, misty lantern moods.",
+  "palette": {
+    "dominant_60": "#363B40",
+    "secondary_30": "#C28B56",
+    "stone": "#C9BBA7",
+    "plaster": "#DFD6C9",
+    "foliage": "#616F47",
+    "accent_10": "#F29A42",
+    "fog_cool": "#3A4B5E",
+    "shadow_tint": "#2A3646"
+  },
+  "lighting": {
+    "philosophy": "Subtraction over flooding — darkness gives focal light emotional weight (80.lv Wendao).",
+    "day_key": "#FFF2D9",
+    "day_fill": "#CFE3FF",
+    "night_key": "#6B86A3",
+    "night_practical": "#F29A42",
+    "depth_planes": 3,
+    "foreground_framing": true
+  },
+  "composition": {
+    "one_clear_subject": true,
+    "rule_of_thirds": true,
+    "negative_space_pct": [30, 40],
+    "avoid_dead_shadow_subject": true
+  },
+  "foliage": {
+    "forbid_cone_blob": true,
+    "require_air_gaps": true,
+    "require_multi_tone": true,
+    "cluster_rule": "Big-Medium-Small"
+  },
+  "rules": {
+    "max_saturation_non_emissive": 0.58,
+    "forbid_pure_bw": true,
+    "require_warm_cool_lighting": true,
+    "require_edge_softness": true,
+    "prefer_real_glass": true,
+    "prefer_weathering": true,
+    "jitter_deg": [3, 8],
+    "scale_jitter_pct": [10, 15]
+  },
+  "references": [
+    "https://www.artstation.com/channels/lighting",
+    "https://www.artstation.com/artwork/lDZWJJ",
+    "https://80.lv/articles/recreating-the-atmosphere-of-a-middle-eastern-market-in-unreal-engine-5",
+    "https://framedsc.com/HallOfFramed/",
+    "https://www.artstation.com/channels/games_real-time_3d_environment",
+    "https://www.artstation.com/artwork/ykAX3K",
+    "https://magazine.artstation.com/2026/12/marvels-wolverine-art-blast/"
+  ],
+  "bob_snippet": "mat(color=\"#363B40\", roughness=0.72, dirt=0.14, rough_var=0.15)  # matte anthracite\nmat(color=\"#C28B56\", color2=\"#8F5F35\", roughness=0.62, shader=\"wood\", plank=0.13, wear=0.08)\nmat(color=\"#D7EBF5\", roughness=0.02, transmission=0.80, ior=1.50)  # clear glass\nlight(\"sun\", dir=(-0.58,-0.60,-0.78), power=5.2, color=\"#fff2d9\")\nlight(\"area\", at=(-14,-18,14), look=(0,0,4), power=850, size=6, color=\"#cfe3ff\")\nrender(size=(1280,720), spp=48, round=0.018)"
+}

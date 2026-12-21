@@ -1,0 +1,20 @@
+{
+  "gu": "minamikensei",
+  "mood": "coastal_autumn",
+  "house": "cape_cod_shingle",
+  "porch": { "cols": 6, "railing": true, "lattice": true },
+  "gables": [
+    { "id": "main", "pos": [0.0, 2.0, 0.0], "size": [15.4, 7.6, 3.8], "rise": 4.2, "axis": "X" },
+    { "id": "left", "pos": [-7.9, 0.8, 0.0], "size": [3.8, 5.8, 3.8], "rise": 2.9, "axis": "X" },
+    { "id": "frontL", "pos": [-3.8, -0.6, 0.0], "size": [5.4, 5.2, 3.8], "rise": 3.4, "axis": "Y" },
+    { "id": "frontR", "pos": [4.1, -0.6, 0.0], "size": [5.4, 5.2, 3.8], "rise": 3.4, "axis": "Y" }
+  ],
+  "dormer": { "pos": [0.15, -0.5, 5.1], "r": 1.05 },
+  "shutters": true,
+  "trees": [
+    { "kind": "autumn", "pos": [-13.6, -7.8, 0.0], "h": 10.2 },
+    { "kind": "pine",   "pos": [12.8, 5.5, 0.0],   "h": 14.2 },
+    { "kind": "spruce", "pos": [15.6, 8.2, 0.0],   "h": 16.5 },
+    { "kind": "autumn", "pos": [-14.2, 4.5, 0.0],  "h": 11.2 }
+  ]
+}

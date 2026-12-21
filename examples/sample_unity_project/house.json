@@ -1,0 +1,9 @@
+{
+  "id": "BLD_House_Ring_07",
+  "kit": "medieval_timber",
+  "footprint": [8, 6],
+  "floors": 2,
+  "roof": "gable",
+  "door": {"side": "south", "at": 3},
+  "windows": "auto"
+}

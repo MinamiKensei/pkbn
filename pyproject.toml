@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pkbn"
+version = "0.1.0"
+description = "Open-source CLI, MCP server, and Unity Editor bridge for token-efficient AI-assisted Unity development."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.10"
+authors = [{name = "MinamiKensei"}]
+keywords = ["unity", "ai", "mcp", "cli", "gamedev", "batchmode", "automation"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Topic :: Software Development :: Build Tools",
+]
+dependencies = [
+    'tomli>=2.0; python_version < "3.11"',
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+
+[project.scripts]
+pkbn = "pkbn.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["pkbn*"]

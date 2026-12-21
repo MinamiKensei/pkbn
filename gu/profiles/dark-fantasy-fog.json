@@ -1,0 +1,19 @@
+{
+  "name": "dark-fantasy-fog",
+  "author": "PKBN",
+  "description": "Silent Hill / misty forest cottage night — cool desaturated cyan-slate moonlight, damp moss, single amber lantern anchor.",
+  "palette": {
+    "dominant_60": "#2B333D",
+    "secondary_30": "#3E4A40",
+    "stone": "#545A63",
+    "accent_10": "#F29A42",
+    "danger": "#E04848"
+  },
+  "rules": {
+    "max_saturation_non_emissive": 0.45,
+    "forbid_pure_bw": true,
+    "require_warm_cool_lighting": true,
+    "prefer_weathering": true
+  },
+  "bob_snippet": "mat(color=\"#2B333D\", roughness=0.88, dirt=0.28)\nmat(color=\"#F29A42\", emissive=(1.0, 0.60, 0.22), emission=3.4)  # single lantern anchor"
+}

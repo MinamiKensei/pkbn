@@ -1,0 +1,12 @@
+{
+  "id": "SP_Fire_03",
+  "name": "Hỏa Liên Hoàn",
+  "element": "fire",
+  "rarity": "Epic",
+  "kind": "projectile",
+  "mana": 30,
+  "cooldown": 6,
+  "damage": 45,
+  "vfx": "fire_burst_s",
+  "sfx": "cast_fire_01"
+}

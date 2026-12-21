@@ -1,0 +1,21 @@
+{
+  "name": "modern-nordic-timber",
+  "author": "PKBN",
+  "description": "Modern European architecture — oiled cedar, matte anthracite, travertine pavers, clear architectural glass.",
+  "palette": {
+    "dominant_60": "#363B40",
+    "secondary_30": "#C28B56",
+    "stone": "#C9BBA7",
+    "stucco": "#8D9399",
+    "foliage": "#5C6843",
+    "accent_10": "#E8C468"
+  },
+  "rules": {
+    "max_saturation_non_emissive": 0.58,
+    "forbid_pure_bw": true,
+    "require_edge_softness": true,
+    "prefer_real_glass": true,
+    "prefer_weathering": true
+  },
+  "bob_snippet": "mat(color=\"#363B40\", roughness=0.66, dirt=0.12)  # anthracite\nmat(color=\"#C28B56\", color2=\"#916036\", roughness=0.64, shader=\"wood\", plank=0.13, wear=0.08)\nmat(color=\"#D7EBF5\", roughness=0.02, transmission=0.80, ior=1.50)  # clear glass\nrender(size=(1280,720), spp=48, round=0.018)"
+}

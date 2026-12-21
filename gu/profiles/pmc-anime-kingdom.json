@@ -1,0 +1,22 @@
+{
+  "name": "pmc-anime-kingdom",
+  "author": "PKBN",
+  "description": "PartyMageCoop — bright medieval anime kingdom (cream limestone, slate roof, sakura accents, cool blue-violet shadows).",
+  "palette": {
+    "dominant_60": "#DDD7C7",
+    "secondary_30": "#4C5F70",
+    "timber": "#9E6B40",
+    "foliage": "#6B8052",
+    "accent_10": "#E59FB0",
+    "shadow_tint": "#384760"
+  },
+  "rules": {
+    "max_saturation_non_emissive": 0.65,
+    "forbid_pure_bw": true,
+    "require_warm_cool_lighting": true,
+    "require_edge_softness": true,
+    "jitter_deg": [3, 8],
+    "scale_jitter_pct": [10, 15]
+  },
+  "bob_snippet": "mat(color=\"#DDD7C7\", roughness=0.82)  # limestone\nmat(color=\"#4C5F70\", roughness=0.62)  # slate roof\nmat(color=\"#9E6B40\", roughness=0.68, shader=\"wood\", plank=0.14)  # oak\nlight(\"sun\", dir=(-0.58,-0.60,-0.78), power=5.2, color=\"#fff3dc\")\nlight(\"area\", at=(-14,-18,14), look=(0,0,3), power=850, size=6, color=\"#d2e4ff\")"
+}
