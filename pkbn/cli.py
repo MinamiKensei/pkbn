@@ -606,6 +606,73 @@ def cmd_export(args: argparse.Namespace) -> int:
     return rep.emit()
 
 
+def cmd_inspect(args: argparse.Namespace) -> int:
+    from .inspect import inspect_target
+
+    rep = Report("inspect")
+    try:
+        res = inspect_target(args.target, max_tris=args.max_tris, max_mb=args.max_mb)
+        rep.extra.update(res)
+        status = "pass" if res["ok_budget"] else "warn"
+        rep.add_check("budget", status, value=res["info"].get("kind", "file"))
+        if res["hints"]:
+            rep.hint = res["hints"][0]
+    except Exception as exc:
+        rep.add_error(str(exc))
+    return rep.emit()
+
+
+def cmd_replay(args: argparse.Namespace) -> int:
+    from .replay import run_replay_file, validate_replay
+
+    rep = Report(f"replay {args.replay_action}")
+    try:
+        p = Path(args.file)
+        if args.replay_action == "validate":
+            spec = json.loads(p.read_text(encoding="utf-8"))
+            errs = validate_replay(spec)
+            rep.extra["file"] = str(p.resolve())
+            if errs:
+                for e in errs:
+                    rep.add_error(f"{e['field']}: {e['message']}")
+            else:
+                rep.add_check("schema", "pass", value=spec.get("name", ""))
+        else:
+            res = run_replay_file(p)
+            rep.extra.update(res)
+            if res.get("validation_errors"):
+                for e in res["validation_errors"]:
+                    rep.add_error(f"{e['field']}: {e['message']}")
+            elif res.get("error"):
+                rep.add_error(res["error"])
+            else:
+                passed = sum(1 for a in res.get("asserts", []) if a["passed"])
+                total = len(res.get("asserts", []))
+                if res["ok"]:
+                    rep.add_check("asserts", "pass", value=f"{passed}/{total}")
+                else:
+                    rep.add_error(f"Replay assertions failed: {passed}/{total} passed")
+    except Exception as exc:
+        rep.add_error(str(exc))
+    return rep.emit()
+
+
+def cmd_batch(args: argparse.Namespace) -> int:
+    from .batch import run_batch
+
+    rep = Report("batch")
+    try:
+        res = run_batch(args.manifest, workers=args.workers)
+        rep.extra.update(res)
+        if res["ok"]:
+            rep.add_check("jobs", "pass", value=f"{res['passed']}/{res['total']} ({res['wall_ms']} ms)")
+        else:
+            rep.add_error(f"Batch failed: {res['passed']}/{res['total']} passed ({res['failed']} failed)")
+    except Exception as exc:
+        rep.add_error(str(exc))
+    return rep.emit()
+
+
 def cmd_mcp(args: argparse.Namespace) -> int:
     from .mcp_server import run_stdio_server
 
@@ -711,6 +778,22 @@ def build_parser() -> argparse.ArgumentParser:
     sp_exp.add_argument("--no-unity-colors", action="store_true", help="Skip procedural Base Color baking")
     sp_exp.add_argument("--blender", default=None, help="Override Blender executable path")
     sp_exp.set_defaults(func=cmd_export)
+
+    sp_ins = sub.add_parser("inspect", help="Inspect a .glb, .json spec, or binary asset against budgets")
+    sp_ins.add_argument("target", help="Path to .glb, .json, or asset file")
+    sp_ins.add_argument("--max-tris", type=int, default=100_000)
+    sp_ins.add_argument("--max-mb", type=float, default=25.0)
+    sp_ins.set_defaults(func=cmd_inspect)
+
+    sp_rep = sub.add_parser("replay", help="Validate or run a deterministic seeded replay spec")
+    sp_rep.add_argument("replay_action", choices=["validate", "run"])
+    sp_rep.add_argument("file", help="Path to replay JSON spec")
+    sp_rep.set_defaults(func=cmd_replay)
+
+    sp_bat = sub.add_parser("batch", help="Run parallel inspect/replay/taste jobs from a manifest JSON")
+    sp_bat.add_argument("manifest", help="Path to batch manifest JSON")
+    sp_bat.add_argument("--workers", type=int, default=4)
+    sp_bat.set_defaults(func=cmd_batch)
 
     sp_shot = sub.add_parser("shot")
     sp_shot.add_argument("scene")

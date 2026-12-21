@@ -212,3 +212,106 @@ def test_export_cli_and_validation(tmp_path: Path) -> None:
     assert "all" in proc.stdout
     assert "blend" in proc.stdout
 
+
+def test_inspect_glb_and_json(tmp_path: Path) -> None:
+    import struct
+    from pkbn.inspect import inspect_target
+
+    gltf_json = json.dumps(
+        {
+            "asset": {"version": "2.0"},
+            "nodes": [{}],
+            "meshes": [{"primitives": [{"indices": 0}]}],
+            "accessors": [{"count": 12}],
+            "materials": [{}],
+        }
+    ).encode("utf-8")
+    pad = (-len(gltf_json)) % 4
+    gltf_json += b" " * pad
+    total_len = 12 + 8 + len(gltf_json)
+    glb_bytes = struct.pack("<III", 0x46546C67, 2, total_len) + struct.pack("<II", len(gltf_json), 0x4E4F534A) + gltf_json
+    glb = tmp_path / "mini.glb"
+    glb.write_bytes(glb_bytes)
+
+    res = inspect_target(glb, max_tris=10, max_mb=1.0)
+    assert res["ok_budget"] is True
+    assert res["info"]["kind"] == "glb"
+    assert res["info"]["triangles"] == 4
+    assert res["info"]["meshes"] == 1
+
+    over = inspect_target(glb, max_tris=2, max_mb=1.0)
+    assert over["ok_budget"] is False
+    assert over["hints"]
+
+    spec = tmp_path / "spec.json"
+    spec.write_text(json.dumps({"a": 1, "b": 2}), encoding="utf-8")
+    sres = inspect_target(spec)
+    assert sres["ok_budget"] is True
+    assert sres["info"]["kind"] == "json_spec"
+    assert sres["info"]["keys"] == ["a", "b"]
+
+
+def test_replay_determinism_and_asserts(tmp_path: Path) -> None:
+    from pkbn.replay import run_replay, validate_replay
+
+    assert len(validate_replay({})) == 5
+    spec = {
+        "name": "mana_and_rng",
+        "seed": 42,
+        "initial": {"mana": 100},
+        "actions": [
+            {"op": "sub", "key": "mana", "value": 4},
+            {"op": "sub", "key": "mana", "value": 28},
+            {"op": "rand_add", "key": "mana", "range": [0, 5]},
+            {"op": "clamp", "key": "mana", "min": 0, "max": 100},
+        ],
+        "asserts": [
+            {"key": "mana", "cmp": "gte", "expected": 68},
+            {"key": "mana", "cmp": "lte", "expected": 73},
+        ],
+    }
+    r1 = run_replay(spec)
+    r2 = run_replay(spec)
+    assert r1["ok"] is True
+    assert r1["final_state"]["mana"] == r2["final_state"]["mana"]
+
+    bad_spec = dict(spec, asserts=[{"key": "mana", "cmp": "eq", "expected": 999}])
+    assert run_replay(bad_spec)["ok"] is False
+
+
+def test_batch_parallel_runner(tmp_path: Path) -> None:
+    from pkbn.batch import run_batch
+
+    spec = tmp_path / "spec.json"
+    spec.write_text(json.dumps({"blocks": []}), encoding="utf-8")
+    rep = tmp_path / "replay.json"
+    rep.write_text(
+        json.dumps(
+            {
+                "name": "quick",
+                "seed": 7,
+                "initial": {"hp": 10},
+                "actions": [{"op": "add", "key": "hp", "value": 5}],
+                "asserts": [{"key": "hp", "cmp": "eq", "expected": 15}],
+            }
+        ),
+        encoding="utf-8",
+    )
+    manifest = tmp_path / "batch.json"
+    manifest.write_text(
+        json.dumps(
+            {
+                "jobs": [
+                    {"name": "ins_spec", "kind": "inspect", "target": "spec.json"},
+                    {"name": "rep_quick", "kind": "replay", "target": "replay.json"},
+                ]
+            }
+        ),
+        encoding="utf-8",
+    )
+    res = run_batch(manifest, workers=2)
+    assert res["ok"] is True
+    assert res["passed"] == 2
+    assert res["failed"] == 0
+
+
