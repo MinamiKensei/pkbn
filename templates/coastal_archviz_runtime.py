@@ -446,10 +446,10 @@ with open(os.path.join(OUT_DIR, "metrics.json"), "w", encoding="utf-8") as f:
 print(f"COASTAL_{MODE.upper()}:", json.dumps(metrics))
 
 def export_unity_fbx(filepath):
-    """Export FBX with Unity-safe Principled BSDF colors baked from procedural nodes.
-    Unity's FBX importer cannot evaluate Blender procedural nodes (Brick/Noise/ColorRamp),
-    so linking them leaves surfaces white. This flattens representative Base Color values
-    before exporting with embed_textures=True so models arrive colored out-of-the-box.
+    """Export FBX with Unity-safe Principled BSDF colors baked from ANY procedural node.
+    - Leaves real image textures (TEX_IMAGE) untouched so embed_textures=True keeps them.
+    - Automatically flattens procedural links (Brick/Noise/ColorRamp/Mix/AO) by sampling
+      a representative RGBA color so Unity never imports flat white materials.
     """
     fallback_colors = {
         "SunlitLawn":  (0.14, 0.24, 0.06, 1.0),
@@ -458,22 +458,53 @@ def export_unity_fbx(filepath):
         "RealBark":    (0.15, 0.11, 0.08, 1.0),
         "TreeBark":    (0.18, 0.13, 0.09, 1.0),
     }
+
+    def _find_image_upstream(node, seen=None):
+        seen = seen or set()
+        if node in seen:
+            return False
+        seen.add(node)
+        if node.type == 'TEX_IMAGE' and node.image is not None:
+            return True
+        for inp in node.inputs:
+            if inp.is_linked and _find_image_upstream(inp.links[0].from_node, seen):
+                return True
+        return False
+
+    def _sample_color(node):
+        if node.type == 'VALTORGB' and node.color_ramp.elements:
+            els = node.color_ramp.elements
+            return tuple(els[len(els) // 2].color)
+        if node.type == 'TEX_BRICK':
+            return tuple(node.inputs["Color1"].default_value)
+        if node.type == 'MIX' and node.data_type == 'RGBA':
+            return tuple(node.inputs["B"].default_value)
+        if node.type == 'AMBIENT_OCCLUSION':
+            return tuple(node.inputs["Color"].default_value)
+        return None
+
     for m in bpy.data.materials:
-        if not m.use_nodes:
+        nt = getattr(m, "node_tree", None)
+        if nt is None:
             continue
-        nt = m.node_tree
         bsdf = next((n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED'), None)
         if bsdf is None:
             continue
         bc = bsdf.inputs.get("Base Color")
         if bc is None or not bc.is_linked:
             continue
-        # Match known procedural material fallbacks so Unity gets real colors immediately
         base_name = m.name.split(".")[0]
+        src_node = bc.links[0].from_node
         if base_name in fallback_colors:
             for lk in list(bc.links):
                 nt.links.remove(lk)
             bc.default_value = fallback_colors[base_name]
+        elif not _find_image_upstream(src_node):
+            col = _sample_color(src_node)
+            if col is not None:
+                for lk in list(bc.links):
+                    nt.links.remove(lk)
+                bc.default_value = col
 
     bpy.ops.object.select_all(action='DESELECT')
     for o in bpy.context.scene.objects:

@@ -1,0 +1,8 @@
+{
+  "gu": "minamikensei",
+  "mood": "ha_giang_highland",
+  "terrain": { "size": 140, "peaks": [[-34, 42, 24], [36, 44, 29], [52, 28, 19]] },
+  "road_pts": [[-10, -34], [-5, -24], [-1, -14], [1, -4], [0, 8], [-2, 18]],
+  "houses": { "count": 38, "cluster_seed": 2026, "wall": "ochre_earth", "roof": "yin_yang_tile" },
+  "forest": { "clusters": 360, "mode": "branch_and_leaf_cards" }
+}
