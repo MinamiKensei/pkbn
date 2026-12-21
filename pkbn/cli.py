@@ -31,7 +31,7 @@ from .validators import (
     validate_house,
     validate_spell,
 )
-from .assets import fetch_polyhaven, list_cached
+from .assets import fetch_polyhaven, list_cached, scan_unity_assets
 from .taste import (
     audit_file,
     get_active_profile_name,
@@ -605,6 +605,17 @@ def cmd_assets(args: argparse.Namespace) -> int:
         rep.extra.update(data)
         rep.add_check("cached_assets", "pass", count=len(data.get("hdris", {})) + len(data.get("textures", {})) + len(data.get("models", {})))
         return rep.emit()
+    if args.assets_action == "scan":
+        cfg = load_config(args.project)
+        rep = Report("assets scan")
+        data = scan_unity_assets(cfg.project_root, max_per_kind=args.limit)
+        if not data.get("ok"):
+            rep.add_error(data.get("error", "Assets scan failed"))
+            return rep.emit()
+        rep.extra.update(data)
+        rep.add_check("unity_assets", "pass", count=data["total"])
+        rep.hint = "Combine real Prefabs/Textures/Shaders from this manifest with C# code (Hybrid Workflow)."
+        return rep.emit()
     rep = Report("assets fetch")
     try:
         res = fetch_polyhaven(args.asset_id, kind=args.kind, resolution=args.res)
@@ -828,6 +839,9 @@ def build_parser() -> argparse.ArgumentParser:
     sp_assets = sub.add_parser("assets")
     sp_assets_sub = sp_assets.add_subparsers(dest="assets_action", required=True)
     sp_assets_sub.add_parser("list").set_defaults(func=cmd_assets)
+    sp_as = sp_assets_sub.add_parser("scan", help="Scan Unity Assets/ for real prefabs/textures/shaders (Hybrid Workflow)")
+    sp_as.add_argument("--limit", type=int, default=40)
+    sp_as.set_defaults(func=cmd_assets)
     sp_af = sp_assets_sub.add_parser("fetch")
     sp_af.add_argument("asset_id")
     sp_af.add_argument("--kind", choices=["texture", "hdri", "model"], default="texture")

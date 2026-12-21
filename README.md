@@ -9,7 +9,7 @@
 <h1 align="center">PKBN — Open-Source AI Control Plane for Unity &amp; Blender</h1>
 
 <p align="center">
-  <strong>v0.2.0</strong> &nbsp;•&nbsp;
+  <strong>v0.5.0</strong> &nbsp;•&nbsp;
   <strong>MIT License</strong> &nbsp;•&nbsp;
   <strong>Python 3.10+</strong> &nbsp;•&nbsp;
   <strong>Blender 5.3+ (Cycles OPTIX)</strong> &nbsp;•&nbsp;
@@ -46,7 +46,9 @@ All numbers below were measured on **RTX 3060 / Blender 5.3.0 OPTIX** and **Unit
 
 ## Core Features
 - **`pkbn/`** — Python 3.10+ CLI & zero-dependency stdio **MCP server** (`pkbn mcp`).
-- **`/gu` Skill (`skills/gu/SKILL.md` + `gu/`)** — Personal design taste profiles (`minamikensei`, `pmc-anime-kingdom`, `modern-nordic-timber`, `dark-fantasy-fog`, `warm-japandi-interior`). Type `/gu`, share your reference images/artworks/videos, and PKBN builds & optimizes your taste profile automatically.
+- **`/gu` Skill (`skills/gu/SKILL.md` + `gu/`)** — Personal design taste profiles (`minamikensei`, `modern-nordic-timber`, `dark-fantasy-fog`, `warm-japandi-interior`). Type `/gu`, share your reference images/artworks/videos, and PKBN builds & optimizes your taste profile automatically.
+- **Hybrid Workflow (`Code + Real Engine Assets`)** — Do **not** force AI to build complex 3D models, fluids, or VFX purely from raw code. Run `pkbn assets scan` to inventory real imported Unity assets (Prefabs, Materials, Textures/Flipbooks, ShaderGraphs, VFX Graphs, FBX/GLB) and combine them with lightweight C# code, object pooling, and JSON specs.
+- **Inspection, Replay, Diff & Auto-Export (`v0.3–v0.5`)** — `pkbn inspect` (pure-Python GLB/JSON budget checker), `pkbn replay` (seeded deterministic state tests), `pkbn batch` (parallel headless runner), `pkbn diff` (image regression without flooding context), `pkbn export --watch` (auto-export `.blend` on Ctrl+S), and `pkbn doctor --fix`.
 - **Upgraded Realistic Trees (`templates/coastal_archviz_runtime.py`)** — Replaces balloon icospheres with recursive branching trunks/limbs, double-sided leaf cards with subsurface translucency, layered conifer needle fronds, and vertical bark shading.
 - **`templates/bake_gu_base.py`** — Pre-bakes `pkbn_gu_base.blend` (HDRI, 2K CC0 PBR materials, hidden glTF botanical templates, `Fast-AgX OPTIX`, `use_persistent_data = True`).
 - **`com.pkbn.bridge/`** — Editor-only Unity UPM package (`PKBN.Bridge`) for batchmode `-executeMethod`, optional live loopback server (`127.0.0.1`), and custom `[PkbnCommand("...")]` kits.

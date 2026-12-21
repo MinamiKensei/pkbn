@@ -83,3 +83,45 @@ def list_cached(cache_dir: Path | None = None) -> dict[str, Any]:
     if not manifest_path.is_file():
         return {"license": "CC0 (PolyHaven)", "hdris": {}, "textures": {}, "models": {}}
     return json.loads(manifest_path.read_text(encoding="utf-8"))
+
+
+_UNITY_ASSET_BUCKETS = {
+    "prefabs": {".prefab"},
+    "materials": {".mat"},
+    "textures": {".png", ".tga", ".jpg", ".exr"},
+    "shaders": {".shader", ".shadergraph", ".shadersubgraph", ".hlsl"},
+    "vfx": {".vfx"},
+    "models": {".fbx", ".glb", ".gltf", ".blend"},
+}
+
+
+def scan_unity_assets(project_root: str | Path, max_per_kind: int = 40) -> dict[str, Any]:
+    """Scan a Unity project's Assets/ folder for real engine assets so AI agents
+    combine real Prefabs/Textures/Shaders with C# code instead of faking everything in raw code.
+    """
+    root = Path(project_root).resolve()
+    assets_dir = root / "Assets"
+    if not assets_dir.is_dir():
+        return {"ok": False, "error": f"Assets directory not found: {assets_dir}", "counts": {}, "samples": {}}
+
+    buckets: dict[str, list[str]] = {k: [] for k in _UNITY_ASSET_BUCKETS}
+    counts: dict[str, int] = {k: 0 for k in _UNITY_ASSET_BUCKETS}
+    ext_to_bucket = {ext: name for name, exts in _UNITY_ASSET_BUCKETS.items() for ext in exts}
+
+    for fp in sorted(assets_dir.rglob("*")):
+        if not fp.is_file():
+            continue
+        b = ext_to_bucket.get(fp.suffix.lower())
+        if not b:
+            continue
+        counts[b] += 1
+        if len(buckets[b]) < max_per_kind:
+            buckets[b].append(fp.relative_to(root).as_posix())
+
+    return {
+        "ok": True,
+        "project_root": str(root),
+        "counts": counts,
+        "total": sum(counts.values()),
+        "samples": buckets,
+    }

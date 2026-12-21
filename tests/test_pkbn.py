@@ -365,4 +365,20 @@ def test_doctor_fix_creates_missing_items(tmp_path: Path) -> None:
     assert "fixed" in out
 
 
+def test_scan_unity_assets(tmp_path: Path) -> None:
+    from pkbn.assets import scan_unity_assets
+
+    (tmp_path / "Assets" / "VFX").mkdir(parents=True)
+    (tmp_path / "Assets" / "VFX" / "Fire.prefab").write_text("prefab", encoding="utf-8")
+    (tmp_path / "Assets" / "VFX" / "Flame_8x8.png").write_bytes(b"png")
+    (tmp_path / "Assets" / "VFX" / "Beam.shader").write_text("shader", encoding="utf-8")
+    res = scan_unity_assets(tmp_path, max_per_kind=10)
+    assert res["ok"] is True
+    assert res["counts"]["prefabs"] == 1
+    assert res["counts"]["textures"] == 1
+    assert res["counts"]["shaders"] == 1
+    assert res["total"] == 3
+
+
+
 
