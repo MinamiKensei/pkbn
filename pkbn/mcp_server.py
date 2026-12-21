@@ -22,8 +22,11 @@ TOOLS: list[dict[str, Any]] = [
     },
     {
         "name": "pkbn_doctor",
-        "description": "Verify Python, git, Unity Editor, Bob (optional), pkbn.toml, and com.pkbn.bridge.",
-        "inputSchema": {"type": "object", "properties": {"project": {"type": "string"}}},
+        "description": "Verify Python, git, Unity Editor, Bob (optional), pkbn.toml, pre-commit hook, and com.pkbn.bridge.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"project": {"type": "string"}, "fix": {"type": "boolean"}},
+        },
     },
     {
         "name": "pkbn_index",
@@ -156,6 +159,71 @@ TOOLS: list[dict[str, Any]] = [
         },
     },
     {
+        "name": "pkbn_inspect",
+        "description": "Inspect a .glb, .json spec, or binary asset against triangle/MB budgets without opening Blender or Unity.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "target": {"type": "string"},
+                "max_tris": {"type": "integer"},
+                "max_mb": {"type": "number"},
+            },
+            "required": ["target"],
+        },
+    },
+    {
+        "name": "pkbn_replay",
+        "description": "Validate or run a deterministic seeded replay JSON spec and assert exact outcomes.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "action": {"type": "string", "enum": ["validate", "run"]},
+                "file": {"type": "string"},
+            },
+            "required": ["file"],
+        },
+    },
+    {
+        "name": "pkbn_batch",
+        "description": "Run multiple inspect, replay, or taste-check jobs in parallel from a manifest JSON.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "manifest": {"type": "string"},
+                "workers": {"type": "integer"},
+            },
+            "required": ["manifest"],
+        },
+    },
+    {
+        "name": "pkbn_export",
+        "description": "Auto-export a .blend scene to .blend, .glb, .fbx, both, or all with Unity-safe baked colors.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "blend": {"type": "string"},
+                "format": {"type": "string", "enum": ["blend", "glb", "fbx", "both", "all"]},
+                "out": {"type": "string"},
+                "name": {"type": "string"},
+            },
+            "required": ["blend"],
+        },
+    },
+    {
+        "name": "pkbn_diff",
+        "description": "Compare two rendered images and report changed pixel ratio and mean error without flooding context.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "old": {"type": "string"},
+                "new": {"type": "string"},
+                "threshold": {"type": "number"},
+                "out": {"type": "string"},
+            },
+            "required": ["old", "new"],
+        },
+    },
+    {
         "name": "pkbn_log",
         "description": "Read filtered lines from a Unity/PKBN log file without blowing context budget.",
         "inputSchema": {
@@ -183,6 +251,8 @@ def _build_cli_args(tool_name: str, arguments: dict[str, Any], default_project: 
         argv.append("status")
     elif tool_name == "pkbn_doctor":
         argv.append("doctor")
+        if arguments.get("fix"):
+            argv.append("--fix")
     elif tool_name == "pkbn_index":
         argv.append("index")
     elif tool_name == "pkbn_check":
@@ -234,6 +304,32 @@ def _build_cli_args(tool_name: str, arguments: dict[str, Any], default_project: 
         argv.extend(["taste", "check", str(arguments["target"])])
         if arguments.get("preset"):
             argv.extend(["--preset", str(arguments["preset"])])
+    elif tool_name == "pkbn_inspect":
+        argv.extend(["inspect", str(arguments["target"])])
+        if arguments.get("max_tris") is not None:
+            argv.extend(["--max-tris", str(arguments["max_tris"])])
+        if arguments.get("max_mb") is not None:
+            argv.extend(["--max-mb", str(arguments["max_mb"])])
+    elif tool_name == "pkbn_replay":
+        argv.extend(["replay", str(arguments.get("action", "run")), str(arguments["file"])])
+    elif tool_name == "pkbn_batch":
+        argv.extend(["batch", str(arguments["manifest"])])
+        if arguments.get("workers") is not None:
+            argv.extend(["--workers", str(arguments["workers"])])
+    elif tool_name == "pkbn_export":
+        argv.extend(["export", str(arguments["blend"])])
+        if arguments.get("format"):
+            argv.extend(["--format", str(arguments["format"])])
+        if arguments.get("out"):
+            argv.extend(["--out", str(arguments["out"])])
+        if arguments.get("name"):
+            argv.extend(["--name", str(arguments["name"])])
+    elif tool_name == "pkbn_diff":
+        argv.extend(["diff", str(arguments["old"]), str(arguments["new"])])
+        if arguments.get("threshold") is not None:
+            argv.extend(["--threshold", str(arguments["threshold"])])
+        if arguments.get("out"):
+            argv.extend(["--out", str(arguments["out"])])
     elif tool_name == "pkbn_log":
         argv.append("log")
         if arguments.get("file"):

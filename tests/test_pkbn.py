@@ -315,3 +315,54 @@ def test_batch_parallel_runner(tmp_path: Path) -> None:
     assert res["failed"] == 0
 
 
+def test_diff_images_and_mcp_wrappers(tmp_path: Path) -> None:
+    from PIL import Image, ImageDraw
+    from pkbn.diff import diff_images
+    from pkbn.mcp_server import TOOLS, _build_cli_args
+
+    img_a = tmp_path / "a.png"
+    img_b = tmp_path / "b.png"
+    diff_out = tmp_path / "diff.png"
+
+    a = Image.new("RGB", (64, 64), (30, 40, 50))
+    b = a.copy()
+    a.save(img_a)
+    b.save(img_b)
+
+    same = diff_images(img_a, img_b, threshold=0.01)
+    assert same["passed"] is True
+    assert same["changed_ratio"] == 0.0
+
+    draw = ImageDraw.Draw(b)
+    draw.rectangle([0, 0, 31, 31], fill=(240, 220, 180))
+    b.save(img_b)
+
+    changed = diff_images(img_a, img_b, threshold=0.05, out_path=diff_out)
+    assert changed["passed"] is False
+    assert changed["changed_ratio"] > 0.2
+    assert diff_out.is_file()
+
+    names = {t["name"] for t in TOOLS}
+    assert {"pkbn_inspect", "pkbn_replay", "pkbn_batch", "pkbn_export", "pkbn_diff"}.issubset(names)
+    assert "inspect" in _build_cli_args("pkbn_inspect", {"target": "x.glb", "max_tris": 5000}, None)
+    assert "--fix" in _build_cli_args("pkbn_doctor", {"fix": True}, None)
+
+
+def test_doctor_fix_creates_missing_items(tmp_path: Path) -> None:
+    subprocess.run(["git", "init", str(tmp_path)], check=True, capture_output=True)
+    (tmp_path / "Assets").mkdir()
+    proc = subprocess.run(
+        [sys.executable, "-m", "pkbn", "--project", str(tmp_path), "doctor", "--fix"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 0
+    out = json.loads(proc.stdout)
+    assert (tmp_path / "pkbn.toml").is_file()
+    assert (tmp_path / ".git" / "hooks" / "pre-commit").is_file()
+    assert (tmp_path / "Assets" / "_AI" / "Spells").is_dir()
+    assert "fixed" in out
+
+
+

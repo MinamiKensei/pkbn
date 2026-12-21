@@ -179,3 +179,49 @@ def export_blend(
         raise RuntimeError("Blender export finished without PKBN_EXPORT_JSON marker.")
     finally:
         script_path.unlink(missing_ok=True)
+
+
+def watch_and_export(
+    blend_path: str | Path,
+    out_dir: str | Path | None = None,
+    fmt: str = "both",
+    name: str | None = None,
+    unity_colors: bool = True,
+    blender_bin: str | None = None,
+    interval: float = 1.0,
+    max_events: int | None = None,
+) -> list[dict]:
+    """Poll a `.blend` file and auto-export whenever its mtime changes (Ctrl+S)."""
+    import time
+
+    blend = Path(blend_path).resolve()
+    if not blend.is_file():
+        raise FileNotFoundError(f"Blend file not found: {blend}")
+    last_mtime = blend.stat().st_mtime
+    events: list[dict] = []
+    poll = max(0.25, interval)
+    try:
+        while True:
+            time.sleep(poll)
+            if not blend.is_file():
+                continue
+            cur = blend.stat().st_mtime
+            if cur != last_mtime:
+                last_mtime = cur
+                # Brief pause so Blender finishes writing the file
+                time.sleep(0.2)
+                res = export_blend(
+                    blend,
+                    out_dir=out_dir,
+                    fmt=fmt,
+                    name=name,
+                    unity_colors=unity_colors,
+                    blender_bin=blender_bin,
+                )
+                events.append(res)
+                if max_events is not None and len(events) >= max_events:
+                    break
+    except KeyboardInterrupt:
+        pass
+    return events
+

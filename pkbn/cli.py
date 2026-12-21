@@ -49,7 +49,7 @@ Core:
   pkbn spec                                  Print this reference
   pkbn init [--unity-version 6000.7]         Create pkbn.toml
   pkbn status                                Editor lock, git branch, Unity path
-  pkbn doctor                                Check Python, git, Unity, Bob, bridge
+  pkbn doctor [--fix]                        Check (and auto-fix) Python, git, Unity, config, hooks
   pkbn index                                 Compact JSON map of Assets/
   pkbn guard check [--staged | paths...]     Verify protected/writable boundaries
   pkbn guard install-hook                    Install git pre-commit hook
@@ -57,6 +57,11 @@ Core:
   pkbn test --mode EditMode|PlayMode         Run Unity Test Framework (no -quit)
   pkbn validate [scene]                      Check zeroed script GUIDs & specs
   pkbn check                                 Combined guard + validate + compile
+  pkbn inspect <target> [--max-tris N]       Fast GLB/JSON budget inspector (no editor needed)
+  pkbn replay validate|run <file>            Run seeded deterministic state replay & asserts
+  pkbn batch <manifest.json> [--workers N]   Parallel headless inspect/replay/taste runner
+  pkbn export <file.blend> [--watch]         Auto-export .blend/.glb/.fbx with Unity colors
+  pkbn diff <old.png> <new.png> [--out p]    Visual regression diff without flooding context
   pkbn log [--grep text] [--limit 50]        Read Logs/ai/ cleanly
   pkbn build [--target win64]                Build Windows player to Builds/
   pkbn mcp                                   Run stdio MCP server
@@ -141,6 +146,9 @@ def cmd_status(args: argparse.Namespace) -> int:
 def cmd_doctor(args: argparse.Namespace) -> int:
     cfg = load_config(args.project)
     rep = Report("doctor")
+    fixed: list[str] = []
+    do_fix = bool(getattr(args, "fix", False))
+
     py_ok = sys.version_info >= (3, 10)
     rep.add_check("python", "pass" if py_ok else "fail", value=sys.version.split()[0])
     git_bin = shutil.which("git")
@@ -149,10 +157,31 @@ def cmd_doctor(args: argparse.Namespace) -> int:
     rep.add_check("unity_editor", "pass" if editor else "warn", value=str(editor) if editor else "not found")
     bob_bin = shutil.which(cfg.bob_command)
     rep.add_check("bob_optional", "pass" if bob_bin else "skip", value=bob_bin or "not installed")
-    cfg_exists = (cfg.project_root / DEFAULT_CONFIG_NAME).is_file()
-    rep.add_check("pkbn_toml", "pass" if cfg_exists else "warn", value=str(cfg.project_root / DEFAULT_CONFIG_NAME))
+
+    cfg_path = cfg.project_root / DEFAULT_CONFIG_NAME
+    if not cfg_path.is_file() and do_fix:
+        init_config(cfg.project_root, unity_version=cfg.unity_version, overwrite=False)
+        fixed.append(f"created {DEFAULT_CONFIG_NAME}")
+    rep.add_check("pkbn_toml", "pass" if cfg_path.is_file() else "warn", value=str(cfg_path))
+
+    hook_path = cfg.project_root / ".git" / "hooks" / "pre-commit"
+    if (cfg.project_root / ".git").is_dir():
+        if not hook_path.is_file() and do_fix:
+            install_pre_commit_hook(cfg.project_root)
+            fixed.append("installed git pre-commit hook")
+        rep.add_check("pre_commit_hook", "pass" if hook_path.is_file() else "warn", value=str(hook_path))
+
+    if (cfg.project_root / "Assets").is_dir() and do_fix:
+        for sub in ("Spells", "Buildings", "Props", "Tests"):
+            d = cfg.project_root / "Assets" / "_AI" / sub
+            if not d.is_dir():
+                d.mkdir(parents=True, exist_ok=True)
+                fixed.append(f"created Assets/_AI/{sub}")
+
     bridge_dir = cfg.project_root / "Packages" / "com.pkbn.bridge"
     rep.add_check("com_pkbn_bridge", "pass" if bridge_dir.is_dir() else "warn", value=str(bridge_dir))
+    if fixed:
+        rep.extra["fixed"] = fixed
     return rep.emit()
 
 
@@ -587,10 +616,23 @@ def cmd_assets(args: argparse.Namespace) -> int:
 
 
 def cmd_export(args: argparse.Namespace) -> int:
-    from .export import export_blend
+    from .export import export_blend, watch_and_export
 
     rep = Report("export")
     try:
+        if getattr(args, "watch", False):
+            events = watch_and_export(
+                args.blend,
+                out_dir=args.out,
+                fmt=args.format,
+                name=args.name,
+                unity_colors=not args.no_unity_colors,
+                blender_bin=args.blender,
+                interval=args.interval,
+            )
+            rep.extra["events"] = events
+            rep.add_check("watch_stopped", "pass", count=len(events))
+            return rep.emit()
         res = export_blend(
             args.blend,
             out_dir=args.out,
@@ -601,6 +643,26 @@ def cmd_export(args: argparse.Namespace) -> int:
         )
         rep.extra.update(res)
         rep.add_check("exported", "pass", value=", ".join(sorted(res.get("exported", {}).keys())))
+    except Exception as exc:
+        rep.add_error(str(exc))
+    return rep.emit()
+
+
+def cmd_diff(args: argparse.Namespace) -> int:
+    from .diff import diff_images
+
+    rep = Report("diff")
+    try:
+        res = diff_images(
+            args.old,
+            args.new,
+            threshold=args.threshold,
+            pixel_tolerance=args.tolerance,
+            out_path=args.out,
+        )
+        rep.extra.update(res)
+        status = "pass" if res["passed"] else "warn"
+        rep.add_check("visual_diff", status, value=f"{res['changed_ratio'] * 100:.2f}% changed")
     except Exception as exc:
         rep.add_error(str(exc))
     return rep.emit()
@@ -694,7 +756,9 @@ def build_parser() -> argparse.ArgumentParser:
     sp_init.set_defaults(func=cmd_init)
 
     sub.add_parser("status").set_defaults(func=cmd_status)
-    sub.add_parser("doctor").set_defaults(func=cmd_doctor)
+    sp_doc = sub.add_parser("doctor")
+    sp_doc.add_argument("--fix", action="store_true", help="Auto-fix missing pkbn.toml, hook, and Assets/_AI dirs")
+    sp_doc.set_defaults(func=cmd_doctor)
     sub.add_parser("index").set_defaults(func=cmd_index)
     sub.add_parser("check").set_defaults(func=cmd_check)
 
@@ -777,7 +841,17 @@ def build_parser() -> argparse.ArgumentParser:
     sp_exp.add_argument("--name", default=None, help="Output filename stem")
     sp_exp.add_argument("--no-unity-colors", action="store_true", help="Skip procedural Base Color baking")
     sp_exp.add_argument("--blender", default=None, help="Override Blender executable path")
+    sp_exp.add_argument("--watch", action="store_true", help="Watch .blend and auto-export on Ctrl+S")
+    sp_exp.add_argument("--interval", type=float, default=1.0, help="Polling interval in seconds for --watch")
     sp_exp.set_defaults(func=cmd_export)
+
+    sp_diff = sub.add_parser("diff", help="Visual regression diff between two rendered images")
+    sp_diff.add_argument("old", help="Baseline image path")
+    sp_diff.add_argument("new", help="Candidate image path")
+    sp_diff.add_argument("--threshold", type=float, default=0.02, help="Max allowed changed pixel ratio (default 0.02)")
+    sp_diff.add_argument("--tolerance", type=int, default=12, help="Per-channel u8 diff tolerance (default 12)")
+    sp_diff.add_argument("--out", default=None, help="Optional path to write amplified diff PNG")
+    sp_diff.set_defaults(func=cmd_diff)
 
     sp_ins = sub.add_parser("inspect", help="Inspect a .glb, .json spec, or binary asset against budgets")
     sp_ins.add_argument("target", help="Path to .glb, .json, or asset file")
