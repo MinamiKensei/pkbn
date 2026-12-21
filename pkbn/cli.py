@@ -703,9 +703,9 @@ def build_parser() -> argparse.ArgumentParser:
     sp_af.add_argument("--res", default="2k")
     sp_af.set_defaults(func=cmd_assets)
 
-    sp_exp = sub.add_parser("export", help="Auto-export a .blend scene to .glb, .fbx, or both")
+    sp_exp = sub.add_parser("export", help="Auto-export a .blend scene to .blend, .glb, .fbx, both, or all")
     sp_exp.add_argument("blend", help="Path to source .blend file")
-    sp_exp.add_argument("--format", choices=["glb", "fbx", "both"], default="both")
+    sp_exp.add_argument("--format", choices=["blend", "glb", "fbx", "both", "all"], default="all")
     sp_exp.add_argument("--out", default=None, help="Output directory (defaults to next to .blend)")
     sp_exp.add_argument("--name", default=None, help="Output filename stem")
     sp_exp.add_argument("--no-unity-colors", action="store_true", help="Skip procedural Base Color baking")

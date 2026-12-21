@@ -209,5 +209,6 @@ def test_export_cli_and_validation(tmp_path: Path) -> None:
     )
     assert proc.returncode == 0
     assert "--format" in proc.stdout
-    assert "both" in proc.stdout
+    assert "all" in proc.stdout
+    assert "blend" in proc.stdout
 

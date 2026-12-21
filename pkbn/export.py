@@ -87,12 +87,18 @@ for o in bpy.context.scene.objects:
         o.select_set(True)
 
 exported = {}
-if fmt in ("glb", "both"):
+if fmt in ("blend", "all"):
+    blend_out = os.path.join(out_dir, f"{stem}.blend")
+    if os.path.abspath(blend_out) != os.path.abspath(blend_in):
+        bpy.ops.wm.save_as_mainfile(filepath=blend_out, copy=True)
+    exported["blend"] = {"path": blend_out, "bytes": os.path.getsize(blend_out)}
+
+if fmt in ("glb", "both", "all"):
     glb_path = os.path.join(out_dir, f"{stem}.glb")
     bpy.ops.export_scene.gltf(filepath=glb_path, export_format="GLB", use_selection=True)
     exported["glb"] = {"path": glb_path, "bytes": os.path.getsize(glb_path)}
 
-if fmt in ("fbx", "both"):
+if fmt in ("fbx", "both", "all"):
     fbx_path = os.path.join(out_dir, f"{stem}.fbx")
     bpy.ops.export_scene.fbx(
         filepath=fbx_path,
@@ -132,9 +138,9 @@ def export_blend(
     unity_colors: bool = True,
     blender_bin: str | None = None,
 ) -> dict:
-    """Export a `.blend` scene to `.glb`, `.fbx`, or `both` via headless Blender."""
-    if fmt not in ("glb", "fbx", "both"):
-        raise ValueError(f"Unsupported export format '{fmt}'. Choose: glb, fbx, both.")
+    """Export a `.blend` scene to `.blend`, `.glb`, `.fbx`, `both` (glb+fbx), or `all`."""
+    if fmt not in ("blend", "glb", "fbx", "both", "all"):
+        raise ValueError(f"Unsupported export format '{fmt}'. Choose: blend, glb, fbx, both, all.")
     blend = Path(blend_path).resolve()
     if not blend.is_file():
         raise FileNotFoundError(f"Blend file not found: {blend}")
