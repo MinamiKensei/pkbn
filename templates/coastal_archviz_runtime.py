@@ -444,3 +444,48 @@ metrics = {
 with open(os.path.join(OUT_DIR, "metrics.json"), "w", encoding="utf-8") as f:
     json.dump(metrics, f, indent=2)
 print(f"COASTAL_{MODE.upper()}:", json.dumps(metrics))
+
+def export_unity_fbx(filepath):
+    """Export FBX with Unity-safe Principled BSDF colors baked from procedural nodes.
+    Unity's FBX importer cannot evaluate Blender procedural nodes (Brick/Noise/ColorRamp),
+    so linking them leaves surfaces white. This flattens representative Base Color values
+    before exporting with embed_textures=True so models arrive colored out-of-the-box.
+    """
+    fallback_colors = {
+        "SunlitLawn":  (0.14, 0.24, 0.06, 1.0),
+        "CedarShake":  (0.42, 0.39, 0.35, 1.0),
+        "ShingleRoof": (0.28, 0.29, 0.31, 1.0),
+        "RealBark":    (0.15, 0.11, 0.08, 1.0),
+        "TreeBark":    (0.18, 0.13, 0.09, 1.0),
+    }
+    for m in bpy.data.materials:
+        if not m.use_nodes:
+            continue
+        nt = m.node_tree
+        bsdf = next((n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED'), None)
+        if bsdf is None:
+            continue
+        bc = bsdf.inputs.get("Base Color")
+        if bc is None or not bc.is_linked:
+            continue
+        # Match known procedural material fallbacks so Unity gets real colors immediately
+        base_name = m.name.split(".")[0]
+        if base_name in fallback_colors:
+            for lk in list(bc.links):
+                nt.links.remove(lk)
+            bc.default_value = fallback_colors[base_name]
+
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in bpy.context.scene.objects:
+        if o.type == 'MESH' and not o.hide_render:
+            o.select_set(True)
+    bpy.ops.export_scene.fbx(
+        filepath=filepath,
+        use_selection=True,
+        apply_unit_scale=True,
+        bake_space_transform=False,
+        mesh_smooth_type='FACE',
+        path_mode='COPY',
+        embed_textures=True,
+    )
+    print(f"UNITY_FBX_OK: {filepath}")
