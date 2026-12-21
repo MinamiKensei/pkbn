@@ -103,7 +103,7 @@ In Unity Editor: **Window → Package Manager → + → Add package from disk...
    blender --background pkbn_gu_base.blend --python templates/coastal_archviz_runtime.py -- gu
    ```
    Open the saved `.blend` directly in **Blender 5.3+**, press **`Numpad 0`** for camera view, **`Z` → `Rendered`** for live Cycles viewport preview, or **`F12`** for final render.
-2. **Export to Unity:** Choose **File → Export → glTF 2.0 (.glb)** (`Include: Visible Objects`, exclude Cameras/Lights, `Apply All Transforms`) or `.fbx`. For simple hard-surface props/houses, export `.glb` directly via **Bob 1.0.2** (after `bob eval --json`).
+2. **Export to Unity:** Choose **File → Export → glTF 2.0 (.glb)** or run **`pkbn export scene.blend --format both --out Assets/_AI/Buildings`** (auto-bakes procedural colors so Unity imports full color immediately; supports `glb | fbx | both`). For simple hard-surface props/houses, export `.glb` directly via **Bob 1.0.2** (after `bob eval --json`).
 3. **Drop into the writable folder** (never `protected` folders): `Assets/_AI/Buildings/` or `Assets/_AI/Props/`.
 4. **Importer:** Unity reads `.fbx` natively. For `.glb`, install **UniGLTF** (`com.vrmc.gltf`) or **glTFast**. Drag the imported prefab into your Scene, verify `1:1` scale (`1, 1, 1`), and add `BoxCollider` / `MeshCollider` for floors, walls, and stairs.
 
@@ -157,7 +157,7 @@ Tương thích với **mọi agent hỗ trợ MCP `stdio` hoặc chạy lệnh t
    blender --background pkbn_gu_base.blend --python templates/coastal_archviz_runtime.py -- gu
    ```
    Mở file `.blend` trong **Blender 5.3+**, bấm **`Numpad 0`** để về đúng góc camera, **`Z` → `Rendered`** để xem ánh sáng/vật liệu trực tiếp, hoặc **`F12`** để render ảnh cuối.
-2. **Xuất sang Unity:** Vào **File → Export → glTF 2.0 (.glb)** (`Include: Visible Objects`, tắt Camera/Light, `Apply All Transforms`) hoặc `.fbx`. Với đạo cụ/nhà khối cứng đơn giản, xuất `.glb` trực tiếp bằng **Bob 1.0.2** (đã qua `bob eval --json`).
+2. **Xuất sang Unity:** Vào **File → Export → glTF 2.0 (.glb)** hoặc chạy **`pkbn export scene.blend --format both --out Assets/_AI/Buildings`** (tự phẳng hóa màu procedural để vào Unity có màu luôn; chọn `glb | fbx | both`). Với đạo cụ/nhà khối cứng đơn giản, xuất `.glb` trực tiếp bằng **Bob 1.0.2** (đã qua `bob eval --json`).
 3. **Thả vào thư mục AI được ghi** (không thả vào vùng `protected`): `Assets/_AI/Buildings/` hoặc `Assets/_AI/Props/`.
 4. **Nhập vào Unity:** `.fbx` Unity đọc gốc; với `.glb` dùng **UniGLTF** (`com.vrmc.gltf`) hoặc **glTFast**. Kéo vào Scene, kiểm tra tỉ lệ `1:1` (`Scale = 1, 1, 1`) rồi gắn `BoxCollider` / `MeshCollider` cho sàn, tường, bậc thang.
 

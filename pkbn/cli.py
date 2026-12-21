@@ -586,6 +586,26 @@ def cmd_assets(args: argparse.Namespace) -> int:
     return rep.emit()
 
 
+def cmd_export(args: argparse.Namespace) -> int:
+    from .export import export_blend
+
+    rep = Report("export")
+    try:
+        res = export_blend(
+            args.blend,
+            out_dir=args.out,
+            fmt=args.format,
+            name=args.name,
+            unity_colors=not args.no_unity_colors,
+            blender_bin=args.blender,
+        )
+        rep.extra.update(res)
+        rep.add_check("exported", "pass", value=", ".join(sorted(res.get("exported", {}).keys())))
+    except Exception as exc:
+        rep.add_error(str(exc))
+    return rep.emit()
+
+
 def cmd_mcp(args: argparse.Namespace) -> int:
     from .mcp_server import run_stdio_server
 
@@ -682,6 +702,15 @@ def build_parser() -> argparse.ArgumentParser:
     sp_af.add_argument("--kind", choices=["texture", "hdri", "model"], default="texture")
     sp_af.add_argument("--res", default="2k")
     sp_af.set_defaults(func=cmd_assets)
+
+    sp_exp = sub.add_parser("export", help="Auto-export a .blend scene to .glb, .fbx, or both")
+    sp_exp.add_argument("blend", help="Path to source .blend file")
+    sp_exp.add_argument("--format", choices=["glb", "fbx", "both"], default="both")
+    sp_exp.add_argument("--out", default=None, help="Output directory (defaults to next to .blend)")
+    sp_exp.add_argument("--name", default=None, help="Output filename stem")
+    sp_exp.add_argument("--no-unity-colors", action="store_true", help="Skip procedural Base Color baking")
+    sp_exp.add_argument("--blender", default=None, help="Override Blender executable path")
+    sp_exp.set_defaults(func=cmd_export)
 
     sp_shot = sub.add_parser("shot")
     sp_shot.add_argument("scene")

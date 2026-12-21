@@ -192,3 +192,22 @@ def test_taste_linter_and_presets(tmp_path: Path) -> None:
     j_res = audit_json_spec({"blocks": [{"size": [4, 4, 4]}, {"size": [4, 4, 4]}, {"size": [4, 4, 4]}]})
     assert j_res["score"] < 85
 
+
+def test_export_cli_and_validation(tmp_path: Path) -> None:
+    from pkbn.export import export_blend
+
+    with pytest.raises(ValueError):
+        export_blend(tmp_path / "missing.blend", fmt="obj")
+    with pytest.raises(FileNotFoundError):
+        export_blend(tmp_path / "missing.blend", fmt="glb")
+
+    proc = subprocess.run(
+        [sys.executable, "-m", "pkbn", "export", "--help"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 0
+    assert "--format" in proc.stdout
+    assert "both" in proc.stdout
+
