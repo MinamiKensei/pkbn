@@ -162,7 +162,7 @@ def test_taste_linter_and_presets(tmp_path: Path) -> None:
     from pkbn.taste import audit_json_spec, audit_pipe_text, init_profile, list_presets
 
     presets = list_presets(tmp_path)
-    assert {"minamikensei", "pmc-anime-kingdom", "modern-nordic-timber", "dark-fantasy-fog", "warm-japandi-interior"}.issubset(presets.keys())
+    assert {"minamikensei", "modern-nordic-timber", "dark-fantasy-fog", "warm-japandi-interior"}.issubset(presets.keys())
 
     # Test per-user/project custom "gu" profile creation & override
     custom_p = init_profile("my-custom-gu", base="minamikensei", project_root=tmp_path, global_user=False)
@@ -185,7 +185,7 @@ def test_taste_linter_and_presets(tmp_path: Path) -> None:
         'light("area", at=(-8,-9,8), look=(0,0,2), power=500, size=4, color="#d2e4ff")\n'
         'render(size=(960,540), spp=36, round=0.02)\n'
     )
-    res_good = audit_pipe_text(good_pipe, preset_name="pmc-anime-kingdom")
+    res_good = audit_pipe_text(good_pipe, preset_name="modern-nordic-timber")
     assert res_good["score"] >= 95
     assert res_good["grade"] == "A+"
 
