@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import json
 import struct
+from collections import Counter
 from pathlib import Path
 
 
@@ -23,16 +24,18 @@ def inspect_glb(path: Path) -> dict:
     gltf = json.loads(raw[20 : 20 + chunk_len].decode("utf-8"))
 
     accessors = gltf.get("accessors", [])
+    # A mesh is drawn once per node that references it; unreferenced meshes are never drawn.
+    uses = Counter(node["mesh"] for node in gltf.get("nodes", []) if "mesh" in node)
     tris = 0
-    for mesh in gltf.get("meshes", []):
+    for mesh_id, mesh in enumerate(gltf.get("meshes", [])):
         for prim in mesh.get("primitives", []):
             idx_id = prim.get("indices")
             if idx_id is not None and idx_id < len(accessors):
-                tris += accessors[idx_id].get("count", 0) // 3
+                tris += uses[mesh_id] * (accessors[idx_id].get("count", 0) // 3)
             else:
                 pos_id = prim.get("attributes", {}).get("POSITION")
                 if pos_id is not None and pos_id < len(accessors):
-                    tris += accessors[pos_id].get("count", 0) // 3
+                    tris += uses[mesh_id] * (accessors[pos_id].get("count", 0) // 3)
 
     return {
         "kind": "glb",

@@ -80,6 +80,25 @@ if unity_colors:
                     nt.links.remove(lk)
                 bc.default_value = col
                 fixed_mats += 1
+        elif bc.links[0].from_node.type != "TEX_IMAGE":
+            # Flatten Mix(TexImage, AO/Tint) -> direct TexImage so FBX/GLB exporters embed textures cleanly!
+            def _find_tex(n, seen=None):
+                seen = seen or set()
+                if n in seen: return None
+                seen.add(n)
+                if n.type == "TEX_IMAGE" and n.image is not None:
+                    return n
+                for inp in n.inputs:
+                    if inp.is_linked:
+                        r = _find_tex(inp.links[0].from_node, seen)
+                        if r is not None: return r
+                return None
+            tn = _find_tex(bc.links[0].from_node)
+            if tn is not None:
+                for lk in list(bc.links):
+                    nt.links.remove(lk)
+                nt.links.new(tn.outputs["Color"], bc)
+                fixed_mats += 1
 
 bpy.ops.object.select_all(action="DESELECT")
 for o in bpy.context.scene.objects:
@@ -104,7 +123,10 @@ if fmt in ("fbx", "both", "all"):
         filepath=fbx_path,
         use_selection=True,
         apply_unit_scale=True,
-        bake_space_transform=False,
+        use_space_transform=True,
+        bake_space_transform=True,
+        axis_forward="-Z",
+        axis_up="Y",
         mesh_smooth_type="FACE",
         path_mode="COPY",
         embed_textures=True,

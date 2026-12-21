@@ -93,6 +93,21 @@ def find_unity_editor(cfg: PkbnConfig) -> Path | None:
     return found[0][1]
 
 
+def resolve_scene(project_root: Path, scene: str) -> str:
+    """Turn a scene name or project-relative path into one `Assets/.../X.unity` path."""
+    wanted = scene.replace("\\", "/")
+    if not wanted.lower().endswith(".unity"):
+        wanted += ".unity"
+    scenes = sorted(p.relative_to(project_root).as_posix() for p in (project_root / "Assets").rglob("*.unity"))
+    exact = [s for s in scenes if s.lower() == wanted.lower()]
+    matches = exact or [s for s in scenes if s.lower().endswith("/" + wanted.lower())]
+    if not matches:
+        raise FileNotFoundError(f"Scene not found under Assets/: '{scene}'")
+    if len(matches) > 1:
+        raise FileNotFoundError(f"Scene '{scene}' is ambiguous, pass its path: {', '.join(matches)}")
+    return matches[0]
+
+
 def parse_compiler_log(log_text: str) -> tuple[list[dict[str, Any]], int]:
     errors: list[dict[str, Any]] = []
     warnings = 0

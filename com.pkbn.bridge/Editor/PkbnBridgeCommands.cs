@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using UnityEditor;
 using UnityEditor.Build.Reporting;
@@ -71,18 +72,76 @@ namespace PKBN.Bridge
             if (!ok) EditorApplication.Exit(1);
         }
 
-        /// <summary>Batchmode entry point (must NOT use -nographics): CaptureShot</summary>
+        private static string GetArg(string name)
+        {
+            var args = Environment.GetCommandLineArgs();
+            int i = Array.IndexOf(args, name);
+            return i >= 0 && i + 1 < args.Length ? args[i + 1] : null;
+        }
+
+        private static void FailShot(string message)
+        {
+            var report = new PkbnReport("shot");
+            report.AddCheck("capture_512", "fail", 1, message);
+            Debug.LogError(report.ToJson());
+            EditorApplication.Exit(1);
+        }
+
+        /// <summary>Orthographic camera straight above the scene, framing every renderer.</summary>
+        private static Camera CreateTopCamera(Scene scene)
+        {
+            var renderers = new List<MeshRenderer>();
+            foreach (var root in scene.GetRootGameObjects()) renderers.AddRange(root.GetComponentsInChildren<MeshRenderer>());
+            if (renderers.Count == 0) return null;
+            var bounds = renderers[0].bounds;
+            foreach (var r in renderers) bounds.Encapsulate(r.bounds);
+
+            var cam = new GameObject("PKBN_ShotCam").AddComponent<Camera>();
+            cam.orthographic = true;
+            cam.orthographicSize = Mathf.Max(bounds.extents.x, bounds.extents.z, 1f);
+            cam.nearClipPlane = 0.1f;
+            cam.farClipPlane = bounds.size.y + 20f;
+            cam.transform.position = new Vector3(bounds.center.x, bounds.max.y + 10f, bounds.center.z);
+            cam.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+            RenderSettings.fog = false; // Fog hides the ground from this height; the scene is never saved.
+            return cam;
+        }
+
+        /// <summary>
+        /// Batchmode entry point (must NOT use -nographics):
+        /// CaptureShot -pkbnScene Assets/.../X.unity -pkbnView top|player
+        /// </summary>
         public static void CaptureShot()
         {
+            string scenePath = GetArg("-pkbnScene");
+            string view = GetArg("-pkbnView") ?? "top";
+            if (string.IsNullOrEmpty(scenePath) || !File.Exists(scenePath))
+            {
+                FailShot($"Scene not found: '{scenePath}'");
+                return;
+            }
+            var scene = EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+            if (!scene.IsValid() || SceneManager.GetActiveScene().path != scenePath)
+            {
+                FailShot($"Could not open scene: '{scenePath}'");
+                return;
+            }
+
             Directory.CreateDirectory(ShotDir);
             string outPath = Path.Combine(ShotDir, "shot.png");
-            var cam = Camera.main;
+            Camera cam = view == "player" ? Camera.main : CreateTopCamera(scene);
+            if (cam == null && view == "player")
+            {
+                foreach (var root in scene.GetRootGameObjects())
+                {
+                    cam = root.GetComponentInChildren<Camera>();
+                    if (cam != null) break;
+                }
+            }
             if (cam == null)
             {
-                var go = new GameObject("PKBN_ShotCam");
-                cam = go.AddComponent<Camera>();
-                cam.transform.position = new Vector3(0, 40, -40);
-                cam.transform.LookAt(Vector3.zero);
+                FailShot($"Nothing to capture for view '{view}' in '{scenePath}'");
+                return;
             }
 
             const int size = 512;
@@ -101,7 +160,7 @@ namespace PKBN.Bridge
             UnityEngine.Object.DestroyImmediate(tex);
 
             var report = new PkbnReport("shot");
-            report.AddCheck("capture_512", "pass", 0, outPath);
+            report.AddCheck("capture_512", "pass", 0, $"{scenePath} [{view}] -> {outPath}");
             Debug.Log(report.ToJson());
         }
 

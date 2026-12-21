@@ -23,6 +23,7 @@ from .unity import (
     parse_compiler_log,
     parse_nunit_xml,
     read_project_unity_version,
+    resolve_scene,
     run_batchmode,
 )
 from .validators import (
@@ -143,6 +144,27 @@ def cmd_status(args: argparse.Namespace) -> int:
     return rep.emit()
 
 
+def _find_bridge(project_root: Path) -> tuple[bool, str]:
+    """Locate com.pkbn.bridge: embedded in Packages/, or declared in Packages/manifest.json."""
+    packages = project_root / "Packages"
+    embedded = packages / "com.pkbn.bridge"
+    if embedded.is_dir():
+        return True, str(embedded)
+    try:
+        manifest = json.loads((packages / "manifest.json").read_text(encoding="utf-8-sig"))
+    except (OSError, json.JSONDecodeError):
+        return False, str(embedded)
+    source = manifest.get("dependencies", {}).get("com.pkbn.bridge")
+    if not source:
+        return False, str(embedded)
+    if source.startswith("file:"):
+        # Unity resolves relative file: sources against Packages/.
+        target = packages / source[len("file:") :]
+        if not (target / "package.json").is_file() and not target.is_file():
+            return False, f"{source} (declared in manifest.json, target missing)"
+    return True, source
+
+
 def cmd_doctor(args: argparse.Namespace) -> int:
     cfg = load_config(args.project)
     rep = Report("doctor")
@@ -178,8 +200,16 @@ def cmd_doctor(args: argparse.Namespace) -> int:
                 d.mkdir(parents=True, exist_ok=True)
                 fixed.append(f"created Assets/_AI/{sub}")
 
-    bridge_dir = cfg.project_root / "Packages" / "com.pkbn.bridge"
-    rep.add_check("com_pkbn_bridge", "pass" if bridge_dir.is_dir() else "warn", value=str(bridge_dir))
+    bridge_ok, bridge_value = _find_bridge(cfg.project_root)
+    rep.add_check("com_pkbn_bridge", "pass" if bridge_ok else "warn", value=bridge_value)
+
+    missing = [p for p in cfg.protected if not (cfg.project_root / p).exists()]
+    if missing:
+        rep.add_check(
+            "protected_paths", "warn", value=missing, message="Protected path(s) do not exist, so they guard nothing."
+        )
+    else:
+        rep.add_check("protected_paths", "pass", count=len(cfg.protected))
     if fixed:
         rep.extra["fixed"] = fixed
     return rep.emit()
@@ -227,6 +257,7 @@ def cmd_compile(args: argparse.Namespace) -> int:
     cfg = load_config(args.project)
     rep = Report("compile")
 
+    rc = 0
     log_path: Path | None = Path(args.log) if args.log else None
     if log_path is None:
         default_log = cfg.project_root / "Logs" / "ai" / "compile.log"
@@ -262,6 +293,9 @@ def cmd_compile(args: argparse.Namespace) -> int:
         for err in errors:
             rep.add_error(**err)
         rep.hint = f"Fix {len(errors)} compiler error(s) then re-run `pkbn compile`."
+    elif rc != 0:
+        rep.add_check("compile", "fail", count=0)
+        rep.add_error(f"Unity exited with code {rc} without reporting a compiler error; see the log.")
     else:
         rep.add_check("compile", "pass", count=0)
     return rep.emit()
@@ -272,7 +306,10 @@ def cmd_test(args: argparse.Namespace) -> int:
     rep = Report("test")
     results_path = Path(args.results) if args.results else cfg.project_root / "Logs" / "ai" / f"test-{args.mode}.xml"
 
+    rc = 0
     if not args.results:
+        # Unity may die before writing results; an older file must not pass for this run's.
+        results_path.unlink(missing_ok=True)
         batch_args = [
             "-runTests",
             "-testPlatform",
@@ -300,6 +337,14 @@ def cmd_test(args: argparse.Namespace) -> int:
         rep.add_check("tests", "fail", count=summary["failed"])
         for f in summary["failures"]:
             rep.add_error(f["message"], test=f["test"])
+    elif rc != 0 or summary["passed"] == 0:
+        rep.add_check("tests", "fail", count=summary["passed"])
+        if rc != 0:
+            rep.add_error(f"Unity exited with code {rc}; see the log.")
+        if not results_path.is_file():
+            rep.add_error(f"Test results XML not found: {results_path}")
+        elif summary["passed"] == 0:
+            rep.add_error("No tests ran.")
     else:
         rep.add_check("tests", "pass", count=summary["passed"])
     return rep.emit()
@@ -485,14 +530,28 @@ def cmd_model(args: argparse.Namespace) -> int:
 def cmd_shot(args: argparse.Namespace) -> int:
     cfg = load_config(args.project)
     rep = Report("shot")
-    live = send_live_command(cfg, "shot", {"scene": args.scene, "view": args.view})
+    try:
+        scene = resolve_scene(cfg.project_root, args.scene)
+    except FileNotFoundError as exc:
+        rep.add_check("shot", "fail")
+        rep.add_error(str(exc))
+        return rep.emit()
+    rep.extra.update({"scene": scene, "view": args.view})
+    live = send_live_command(cfg, "shot", {"scene": scene, "view": args.view})
     if live is not None:
         sys.stdout.write(json.dumps(live, ensure_ascii=False, indent=2) + "\n")
         return 0 if live.get("ok") else 1
     try:
         rc, log_path = run_batchmode(
             cfg,
-            ["-executeMethod", "PKBN.Bridge.PkbnBridgeCommands.CaptureShot"],
+            [
+                "-executeMethod",
+                "PKBN.Bridge.PkbnBridgeCommands.CaptureShot",
+                "-pkbnScene",
+                scene,
+                "-pkbnView",
+                args.view,
+            ],
             log_name="shot.log",
             nographics=False,  # Screenshots require GPU context.
         )

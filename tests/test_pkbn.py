@@ -220,7 +220,7 @@ def test_inspect_glb_and_json(tmp_path: Path) -> None:
     gltf_json = json.dumps(
         {
             "asset": {"version": "2.0"},
-            "nodes": [{}],
+            "nodes": [{"mesh": 0}],
             "meshes": [{"primitives": [{"indices": 0}]}],
             "accessors": [{"count": 12}],
             "materials": [{}],
@@ -382,3 +382,151 @@ def test_scan_unity_assets(tmp_path: Path) -> None:
 
 
 
+
+
+def _write_glb(path: Path, gltf: dict) -> Path:
+    import struct
+
+    body = json.dumps(gltf).encode("utf-8")
+    body += b" " * ((-len(body)) % 4)
+    path.write_bytes(
+        struct.pack("<III", 0x46546C67, 2, 20 + len(body)) + struct.pack("<II", len(body), 0x4E4F534A) + body
+    )
+    return path
+
+
+def _run_cli(capsys: pytest.CaptureFixture[str], project: Path, *argv: str) -> tuple[int, dict]:
+    from pkbn import cli
+
+    capsys.readouterr()
+    rc = cli.main(["--project", str(project), *argv])
+    return rc, json.loads(capsys.readouterr().out)
+
+
+def _fake_unity(monkeypatch: pytest.MonkeyPatch, project: Path, rc: int, results_xml: str | None = None) -> list[list[str]]:
+    """Stand in for the Unity process: records its args, optionally writes NUnit XML, returns `rc`."""
+    from pkbn import cli
+
+    calls: list[list[str]] = []
+
+    def run(_cfg, args, *, log_name, **_kw):
+        calls.append(args)
+        log = project / "Logs" / "ai" / log_name
+        log.parent.mkdir(parents=True, exist_ok=True)
+        log.write_text("", encoding="utf-8")
+        if results_xml is not None:
+            Path(args[args.index("-testResults") + 1]).write_text(results_xml, encoding="utf-8")
+        return rc, log
+
+    monkeypatch.setattr(cli, "run_batchmode", run)
+    monkeypatch.setattr(cli, "send_live_command", lambda *_a, **_k: None)
+    return calls
+
+
+def test_inspect_glb_counts_triangles_per_node_instance(tmp_path: Path) -> None:
+    from pkbn.inspect import inspect_glb
+
+    glb = _write_glb(
+        tmp_path / "instanced.glb",
+        {
+            "asset": {"version": "2.0"},
+            # mesh 0 (4 tris) placed three times, mesh 1 (10 tris) once, mesh 2 never.
+            "nodes": [{"mesh": 0}, {"mesh": 0}, {"mesh": 0}, {"mesh": 1}, {}],
+            "meshes": [{"primitives": [{"indices": i}]} for i in range(3)],
+            "accessors": [{"count": 12}, {"count": 30}, {"count": 300}],
+        },
+    )
+    assert inspect_glb(glb)["triangles"] == 3 * 4 + 10
+
+
+PASSING_XML = '<test-run total="2" passed="2" failed="0" skipped="0" />'
+
+
+@pytest.mark.parametrize(
+    ("unity_rc", "xml", "expected_rc"),
+    [
+        (0, PASSING_XML, 0),
+        (0, None, 1),
+        (0, '<test-run total="0" passed="0" failed="0" skipped="0" />', 1),
+        (0, '<test-run total="3" passed="0" failed="0" skipped="3" />', 1),
+        (3, PASSING_XML, 1),
+    ],
+    ids=["passing", "missing-xml", "zero-tests", "all-skipped", "bad-exit-code"],
+)
+def test_cmd_test_fails_unless_tests_really_ran(tmp_path, monkeypatch, capsys, unity_rc, xml, expected_rc) -> None:
+    # A result file left by an earlier run must not be mistaken for this run's.
+    stale = tmp_path / "Logs" / "ai" / "test-EditMode.xml"
+    stale.parent.mkdir(parents=True)
+    stale.write_text(PASSING_XML, encoding="utf-8")
+    _fake_unity(monkeypatch, tmp_path, unity_rc, xml)
+
+    rc, out = _run_cli(capsys, tmp_path, "test", "--mode", "EditMode")
+    assert rc == expected_rc
+    assert out["ok"] is (expected_rc == 0)
+    assert bool(out.get("errors")) is (expected_rc != 0)
+
+
+def test_cmd_compile_fails_on_nonzero_exit_without_cs_errors(tmp_path, monkeypatch, capsys) -> None:
+    _fake_unity(monkeypatch, tmp_path, rc=1)
+    rc, out = _run_cli(capsys, tmp_path, "compile")
+    assert rc == 1
+    assert out["ok"] is False
+    assert out["checks"][0]["status"] == "fail"
+    assert out["errors"]
+
+
+def test_cmd_shot_passes_scene_and_view_to_unity(tmp_path, monkeypatch, capsys) -> None:
+    scenes = tmp_path / "Assets" / "Scenes"
+    (scenes / "Old").mkdir(parents=True)
+    (scenes / "Kingdom.unity").touch()
+    (scenes / "Old" / "Kingdom_v1.unity").touch()
+    calls = _fake_unity(monkeypatch, tmp_path, rc=0)
+
+    for name in ("Kingdom", "Assets/Scenes/Kingdom.unity"):
+        rc, out = _run_cli(capsys, tmp_path, "shot", name, "--view", "player")
+        assert rc == 0, out
+        args = calls.pop()
+        assert args[args.index("-pkbnScene") + 1] == "Assets/Scenes/Kingdom.unity"
+        assert args[args.index("-pkbnView") + 1] == "player"
+
+
+def test_cmd_shot_fails_when_scene_is_missing_or_ambiguous(tmp_path, monkeypatch, capsys) -> None:
+    for folder in ("A", "B"):
+        (tmp_path / "Assets" / folder).mkdir(parents=True)
+        (tmp_path / "Assets" / folder / "Twin.unity").touch()
+    calls = _fake_unity(monkeypatch, tmp_path, rc=0)
+
+    for name in ("NoSuchScene", "Twin"):
+        rc, out = _run_cli(capsys, tmp_path, "shot", name)
+        assert rc == 1
+        assert name in out["errors"][0]["message"]
+    assert calls == []
+
+
+def _doctor_check(capsys, project: Path, name: str) -> dict:
+    _rc, out = _run_cli(capsys, project, "doctor")
+    return next(c for c in out["checks"] if c["name"] == name)
+
+
+def test_doctor_accepts_bridge_declared_in_manifest(tmp_path, capsys) -> None:
+    manifest = tmp_path / "Packages" / "manifest.json"
+    manifest.parent.mkdir()
+    manifest.write_text('{"dependencies": {"com.pkbn.bridge": "file:../Tools/com.pkbn.bridge"}}', encoding="utf-8")
+    # Declared, but the folder it points at does not exist yet.
+    assert _doctor_check(capsys, tmp_path, "com_pkbn_bridge")["status"] == "warn"
+
+    pkg = tmp_path / "Tools" / "com.pkbn.bridge"
+    pkg.mkdir(parents=True)
+    (pkg / "package.json").write_text("{}", encoding="utf-8")
+    assert _doctor_check(capsys, tmp_path, "com_pkbn_bridge")["status"] == "pass"
+
+
+def test_doctor_warns_about_missing_protected_paths(tmp_path, capsys) -> None:
+    (tmp_path / "pkbn.toml").write_text('[paths]\nprotected = ["Assets/Real", "Assets/Ghost"]\n', encoding="utf-8")
+    (tmp_path / "Assets" / "Real").mkdir(parents=True)
+    check = _doctor_check(capsys, tmp_path, "protected_paths")
+    assert check["status"] == "warn"
+    assert check["value"] == ["Assets/Ghost"]
+
+    (tmp_path / "Assets" / "Ghost").mkdir()
+    assert _doctor_check(capsys, tmp_path, "protected_paths")["status"] == "pass"
