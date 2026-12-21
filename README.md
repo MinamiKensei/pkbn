@@ -94,6 +94,11 @@ pkbn taste use minamikensei
 ### Install Unity Bridge (`com.pkbn.bridge`)
 In Unity Editor: **Window → Package Manager → + → Add package from disk...** → pick `com.pkbn.bridge/package.json`.
 
+### Import Houses / Props from Blender or Bob into Unity
+1. **Export `.glb` (recommended)** or `.fbx` from Blender: **File → Export → glTF 2.0 (.glb)** (`Include: Visible Objects`, exclude Cameras/Lights, `Apply All Transforms`). For simple hard-surface props/houses, export `.glb` directly via **Bob 1.0.2** (after `bob eval --json`).
+2. **Drop into the writable folder** (never `protected` folders): `Assets/_AI/Buildings/` or `Assets/_AI/Props/`.
+3. **Importer:** Unity reads `.fbx` natively. For `.glb`, install **UniGLTF** (`com.vrmc.gltf`) or **glTFast**. Drag the imported prefab into your Scene, verify `1:1` scale (`1, 1, 1`), and add `BoxCollider` / `MeshCollider` for floors, walls, and stairs.
+
 ## Important Notes & Honest Tradeoffs
 - **GPU Rendering Reality:** On the exact same scene, same samples, and same shader complexity inside Blender Cycles, GPU render speed is roughly `1×`. PKBN's `3×–4.3×` speedup comes from **pre-baked `base.blend`**, **eliminating `bpy.ops` loops (`53×` build speedup)**, **GPU instancing (`-88%` unique meshes)**, and **`Fast-AgX` (`48 spp` + OPTIX denoiser + `4` bounces)**.
 - **Token Savings:** Writing a full Python `bpy` script saves only `~8%` tokens. Huge savings (**`-86.7%`**) come from **declarative JSON specs** (`templates/specs/*.json`).
@@ -134,6 +139,11 @@ Mọi con số đều đo thật trên **RTX 3060 / Blender 5.3.0 OPTIX** và **
 Tương thích với **mọi agent hỗ trợ MCP `stdio` hoặc chạy lệnh terminal (CLI)**:
 - **Đã kiểm chứng thực tế:** **Claude Code**, **Google Antigravity**
 - **Tương thích chuẩn MCP / CLI:** **Cursor**, **Windsurf**, **Cline / Roo Code**, **OpenAI Codex CLI**, **Gemini CLI**, **Continue**, **Zed**
+
+## Đưa nhà / prop từ Blender hoặc Bob vào Unity
+1. **Xuất file `.glb` (khuyên dùng)** hoặc `.fbx`: trong Blender chọn **File → Export → glTF 2.0 (.glb)** (`Include: Visible Objects`, tắt Camera/Light, `Apply All Transforms`). Với đạo cụ/nhà khối cứng đơn giản, xuất `.glb` trực tiếp bằng **Bob 1.0.2** (đã qua `bob eval --json`).
+2. **Thả vào thư mục AI được ghi** (không thả vào vùng `protected`): `Assets/_AI/Buildings/` hoặc `Assets/_AI/Props/`.
+3. **Nhập vào Unity:** `.fbx` Unity đọc gốc; với `.glb` dùng **UniGLTF** (`com.vrmc.gltf`) hoặc **glTFast**. Kéo vào Scene, kiểm tra tỉ lệ `1:1` (`Scale = 1, 1, 1`) rồi gắn `BoxCollider` / `MeshCollider` cho sàn, tường, bậc thang.
 
 ## Lưu ý quan trọng (Trung thực & An toàn)
 1. **Không thổi phồng tốc độ GPU:** Nếu render cùng 1 cảnh, cùng 1 số samples, cùng node phức tạp trên Cycles thì GPU chỉ chạy `~1×`. Tốc độ **`3× – 4.3×`** (và **`53×`** khâu build) đến từ việc **bỏ `bpy.ops`, dùng `base.blend` + GPU instancing + `Fast-AgX 48 spp` OPTIX**.
